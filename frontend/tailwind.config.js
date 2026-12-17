@@ -8,23 +8,32 @@ export default {
         serif: ['"Playfair Display"', 'Georgia', 'serif'],
       },
       colors: {
+        // Paleta oficial Plataforma Turística de Colombia
         selva: {
-          50: '#effaf6',
-          100: '#d7f4e9',
-          200: '#b1e8d5',
-          500: '#10b981',
-          600: '#059669',
-          700: '#0b6e56',
-          800: '#0b4f3f',
-          900: '#073b2f',
+          50: '#eef8f3',
+          100: '#d4eee1',
+          200: '#a9ddc4',
+          500: '#1f8a59',
+          600: '#1b7a4f',
+          700: '#176B45', // Verde natural principal
+          800: '#135939',
+          900: '#0e442c',
         },
         sol: {
-          50: '#fffbeb',
-          100: '#fef3c7',
-          400: '#fbbf24',
-          500: '#f59e0b',
-          600: '#d97706',
-          700: '#b45309',
+          50: '#fefbeb',
+          100: '#fdf3c7',
+          400: '#f7d165',
+          500: '#F5C542', // Amarillo colombiano
+          600: '#d9a41e',
+          700: '#b38212',
+        },
+        azul: {
+          50: '#eef4f9',
+          100: '#d5e4f0',
+          600: '#1b5382',
+          700: '#16466e',
+          800: '#123B5D', // Azul profundo
+          900: '#0d2b45',
         },
         caribe: {
           50: '#ecfeff',
@@ -32,11 +41,11 @@ export default {
           600: '#0891b2',
           700: '#0e7490',
         },
-        arena: '#FAF8F5',
+        arena: '#F4F6F5', // Gris claro oficial
       },
       boxShadow: {
-        soft: '0 10px 30px -10px rgba(11, 79, 63, 0.12)',
-        elevated: '0 20px 45px -15px rgba(15, 23, 42, 0.16)',
+        soft: '0 10px 30px -10px rgba(18, 59, 93, 0.10)',
+        elevated: '0 20px 45px -15px rgba(18, 59, 93, 0.16)',
       },
     },
   },

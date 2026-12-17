@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Bus, Users, ShieldCheck } from 'lucide-react';
-import { api } from '../lib/api';
+import { dataProvider } from '../lib/dataProvider';
 import type { Vehicle } from '../types';
 import { VehicleCard } from '../components/VehicleCard';
 
@@ -13,13 +13,13 @@ export const VehiclesPage: React.FC = () => {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    api
+    dataProvider
       .getVehicles({
         minCapacity: minCapacity > 0 ? minCapacity : undefined,
         available: onlyAvailable ? true : undefined,
       })
-      .then((res) => {
-        if (active) setVehicles(res.vehicles);
+      .then((list) => {
+        if (active) setVehicles(list);
       })
       .catch(() => {})
       .finally(() => {

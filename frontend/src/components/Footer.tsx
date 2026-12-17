@@ -50,27 +50,37 @@ export const Footer: React.FC = () => {
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
                 <Link to="/destinos" className="transition hover:text-sol-400">
-                  Destinos en Colombia
+                  Destinos en Colombia (20)
+                </Link>
+              </li>
+              <li>
+                <Link to="/experiencias" className="transition hover:text-sol-400">
+                  Experiencias turísticas
+                </Link>
+              </li>
+              <li>
+                <Link to="/gastronomia" className="transition hover:text-sol-400">
+                  Gastronomía colombiana
+                </Link>
+              </li>
+              <li>
+                <Link to="/cultura" className="transition hover:text-sol-400">
+                  Cultura y tradiciones
                 </Link>
               </li>
               <li>
                 <Link to="/vehiculos" className="transition hover:text-sol-400">
-                  Flota de vehículos
+                  Transporte turístico
                 </Link>
               </li>
               <li>
-                <Link to="/reservar" className="transition hover:text-sol-400">
-                  Reservar recorrido
-                </Link>
-              </li>
-              <li>
-                <Link to="/consultar-reserva" className="transition hover:text-sol-400">
-                  Consultar estado de reserva
+                <Link to="/favoritos" className="transition hover:text-sol-400">
+                  Mis favoritos
                 </Link>
               </li>
               <li>
                 <Link to="/contacto" className="transition hover:text-sol-400">
-                  Contacto y cotizaciones
+                  Contacto
                 </Link>
               </li>
               <li>

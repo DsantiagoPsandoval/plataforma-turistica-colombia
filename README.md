@@ -3,14 +3,19 @@
 Plataforma web completa, moderna y lista para producción para una empresa colombiana de turismo, transporte especial de pasajeros y recorridos turísticos por Colombia.
 
 ## Características principales
-- **Landing page profesional**: Hero panorámico, presentación de empresa, destinos destacados, experiencias turísticas, flota de vehículos, beneficios, testimonios, preguntas frecuentes y contacto.
-- **Catálogo de destinos (10 destinos de Colombia)**: Cartagena, Santa Marta, Parque Tayrona, Medellín, Eje Cafetero, Villa de Leyva, Barichara, Santander (San Gil y Chicamocha), Guatapé y San Andrés. Con buscador y filtro por región.
-- **Catálogo de vehículos**: 6 opciones desde SUV 4x4 (4 pax) hasta Bus Gran Turismo (40 pax), con filtro por capacidad y disponibilidad.
-- **Sistema de reservas**: Validación en frontend y backend (Zod), prevención de reservas duplicadas, validación de cupos diarios y capacidad de vehículo, código único (`COL-YYYY-XXXXXX`) y consulta de estado en línea (`/consultar-reserva`).
-- **Pagos en línea Wompi Colombia**: Firma de integridad SHA-256 en servidor, soporte para PSE, tarjetas, Nequi y Bancolombia, webhook verificado criptográficamente (`POST /api/webhooks/wompi`) y verificación servidor-a-servidor. Sin credenciales, opera en modo de pruebas claramente identificado sin simular aprobaciones falsas.
-- **Panel administrativo privado (`/admin`)**: Estadísticas, gestión de reservas y pagos, CRUD de destinos y vehículos, subida de fotografías, gestión de mensajes de contacto y edición completa de datos de la empresa.
-- **Integración WhatsApp**: Botón flotante y botones contextuales en Hero, destinos, vehículos, reservas y contacto.
-- **SEO y despliegue**: Metadatos Open Graph / Twitter, `robots.txt`, `sitemap.xml`, `vercel.json` y guías completas.
+- **Identidad visual oficial de Colombia**: Paleta verde natural (`#176B45`), amarillo colombiano (`#F5C542`), azul profundo (`#123B5D`), blanco (`#FFFFFF`) y gris claro (`#F4F6F5`).
+- **Inicio con buscador**: Hero panorámico *"Colombia, un destino por descubrir"*, buscador de destinos por nombre/departamento/región/actividad, 5 regiones turísticas, destinos destacados, experiencias, gastronomía, cultura y testimonios.
+- **20 destinos en las 5 regiones**: Caribe (Cartagena, Santa Marta, Parque Tayrona, La Guajira, San Andrés), Andina (Bogotá, Medellín, Villa de Leyva, Eje Cafetero, Santander, Barichara, Cañón del Chicamocha), Pacífica (Nuquí, Bahía Solano, Buenaventura), Amazonía (Leticia, PNN Amacayacu) y Orinoquía (Caño Cristales, Villavicencio, Llanos Orientales). Cada destino cuenta con página individual, galería con lightbox ampliado, favoritos, compartir y destinos relacionados.
+- **8 categorías de experiencias (`/experiencias`)**: Aventura, Ecoturismo, Turismo cultural, Turismo gastronómico, Turismo de playa, Turismo histórico, Turismo rural y Turismo de naturaleza con filtros por categoría, región y destino.
+- **Gastronomía colombiana (`/gastronomia`)**: Bandeja paisa, Ajiaco santafereño, Arepas colombianas, Lechona, Mute santandereano, Hormigas culonas, Sancocho, Cazuela de mariscos y Pandebono.
+- **Cultura y tradiciones (`/cultura`)**, **Favoritos (`/favoritos`)**, **Transporte turístico (`/vehiculos`)**, **Reservas (`/reservar`)** y **Panel Administrativo (`/admin`)**.
+- **Despliegue automático en GitHub Pages**: Workflow [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml) que compila React + Vite y publica `frontend/dist`.
+
+## Publicar en GitHub Pages (Importante)
+Para que `https://dsantiagopsandoval.github.io/plataforma-turistica-colombia/` muestre la aplicación web y **no** los archivos Markdown:
+1. Ve a tu repositorio en GitHub -> **Settings -> Pages**.
+2. En **Build and deployment -> Source**, cambia de *Deploy from a branch* a **GitHub Actions**.
+3. Cada `git push` a `main` compilará y publicará la web automáticamente en 1-2 minutos.
 
 ## Arquitectura
 - **Frontend**: React + Vite + TypeScript + Tailwind CSS + Lucide Icons (`frontend/`)

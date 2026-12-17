@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Phone, Mail, MapPin, MessageCircle, Send, CheckCircle2 } from 'lucide-react';
-import { api } from '../lib/api';
+import { dataProvider } from '../lib/dataProvider';
 import { useCompany } from '../context/CompanyContext';
 import { buildWhatsAppUrl } from '../lib/whatsapp';
 
@@ -21,7 +21,7 @@ export const ContactPage: React.FC = () => {
     setSuccess('');
     setSubmitting(true);
     try {
-      const res = await api.sendContactMessage({ name, email, phone, subject, message });
+      const res = await dataProvider.submitContactMessage({ name, email, phone, subject, message });
       setSuccess(res.message);
       setName('');
       setEmail('');

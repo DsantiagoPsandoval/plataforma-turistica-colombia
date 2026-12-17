@@ -3,16 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Rutas de Colombia | Turismo, Transporte Especial y Recorridos por Colombia</title>
+    <title>Colombia, un destino por descubrir | Plataforma Turística de Colombia</title>
     <meta
       name="description"
-      content="Descubre Colombia con recorridos turísticos organizados, transporte especial seguro y reservas en línea con pago seguro PSE y tarjetas vía Wompi. Cartagena, Santa Marta, Tayrona, Medellín, Eje Cafetero y más."
+      content="Explora los 20 mejores destinos turísticos de Colombia en sus 5 regiones: Caribe, Andina, Pacífica, Amazonía y Orinoquía. Experiencias, gastronomía, cultura y transporte turístico."
     />
     <meta
       name="keywords"
-      content="turismo Colombia, transporte turístico Colombia, tours Cartagena, Eje Cafetero, Parque Tayrona, Medellín, Guatapé, Villa de Leyva, Barichara, San Andrés, reservas Wompi"
+      content="turismo Colombia, destinos Colombia, Cartagena, Tayrona, La Guajira, San Andrés, Bogotá, Medellín, Eje Cafetero, Barichara, Nuquí, Leticia, Caño Cristales, gastronomía colombiana"
     />
-    <meta name="theme-color" content="#0B4F3F" />
+    <meta name="theme-color" content="#176B45" />
+    <script>
+      (function (l) {
+        if (l.search[1] === '/') {
+          var decoded = l.search
+            .slice(1)
+            .split('&')
+            .map(function (s) {
+              return s.replace(/~and~/g, '&');
+            })
+            .join('?');
+          window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
+        }
+      })(window.location);
+    </script>
 
     <!-- Open Graph / Redes Sociales -->
     <meta property="og:type" content="website" />

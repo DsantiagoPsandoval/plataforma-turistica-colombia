@@ -1,15 +1,22 @@
 -- ==============================================================================
--- PLATAFORMA WEB TURÍSTICA COLOMBIA — ESQUEMA SUPABASE POSTGRESQL
+-- PLATAFORMA TURÍSTICA DE COLOMBIA — ESQUEMA COMPLETO SUPABASE POSTGRESQL
 -- ==============================================================================
 -- Ejecutar en Supabase Dashboard -> SQL Editor
--- Incluye tablas, índices, triggers, políticas RLS, Storage y datos iniciales
--- de demostración claramente identificados.
+-- Tablas principales:
+--   1. regions           6. testimonials
+--   2. destinations      7. users (perfiles vinculados a auth.users)
+--   3. experiences       8. favorites
+--   4. gastronomy        9. contact_messages
+--   5. galleries
+-- Tablas operativas complementarias (conservadas):
+--   company_settings, vehicles, bookings, payments, admin_users
+-- Incluye índices, triggers, políticas RLS y bucket Storage 'turismo-media'.
 -- ==============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- ------------------------------------------------------------------------------
--- 1. FUNCIÓN UTILITARIA PARA updated_at
+-- FUNCIÓN UTILITARIA updated_at
 -- ------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS TRIGGER AS $$
@@ -20,8 +27,18 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- ------------------------------------------------------------------------------
--- 2. TABLA DE ADMINISTRADORES AUTORIZADOS (Vinculada a Supabase Auth)
+-- 1. USUARIOS Y ADMINISTRADORES (Vinculados a Supabase Auth)
 -- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.users (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email TEXT UNIQUE NOT NULL,
+  full_name TEXT NOT NULL DEFAULT '',
+  avatar_url TEXT DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'traveler' CHECK (role IN ('traveler', 'admin', 'superadmin')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS public.admin_users (
   user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email TEXT UNIQUE NOT NULL,
@@ -35,12 +52,207 @@ RETURNS BOOLEAN AS $$
 BEGIN
   RETURN EXISTS (
     SELECT 1 FROM public.admin_users WHERE user_id = auth.uid()
+  ) OR EXISTS (
+    SELECT 1 FROM public.users WHERE id = auth.uid() AND role IN ('admin', 'superadmin')
   );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+DROP TRIGGER IF EXISTS trg_users_updated_at ON public.users;
+CREATE TRIGGER trg_users_updated_at
+  BEFORE UPDATE ON public.users
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
 -- ------------------------------------------------------------------------------
--- 3. CONFIGURACIÓN EDITABLE DE LA EMPRESA
+-- 2. REGIONES TURÍSTICAS DE COLOMBIA (5 Regiones)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.regions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT UNIQUE NOT NULL,
+  name TEXT UNIQUE NOT NULL,
+  subtitle TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL,
+  climate TEXT DEFAULT '',
+  image_url TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_regions_updated_at ON public.regions;
+CREATE TRIGGER trg_regions_updated_at
+  BEFORE UPDATE ON public.regions
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- ------------------------------------------------------------------------------
+-- 3. DESTINOS TURÍSTICOS (20 Destinos en las 5 Regiones)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.destinations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  region_id UUID REFERENCES public.regions(id) ON DELETE SET NULL,
+  region TEXT NOT NULL,
+  department TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL,
+  short_description TEXT NOT NULL,
+  description TEXT NOT NULL,
+  duration TEXT NOT NULL DEFAULT '2 días / 1 noche',
+  price_cop NUMERIC(12, 2) CHECK (price_cop IS NULL OR price_cop >= 0),
+  max_daily_capacity INTEGER NOT NULL DEFAULT 30 CHECK (max_daily_capacity > 0),
+  attractions JSONB NOT NULL DEFAULT '[]'::JSONB,
+  activities JSONB NOT NULL DEFAULT '[]'::JSONB,
+  representative_gastronomy JSONB NOT NULL DEFAULT '[]'::JSONB,
+  location_info TEXT NOT NULL DEFAULT '',
+  recommendations JSONB NOT NULL DEFAULT '[]'::JSONB,
+  included_services JSONB NOT NULL DEFAULT '[]'::JSONB,
+  highlights JSONB NOT NULL DEFAULT '[]'::JSONB,
+  image_url TEXT NOT NULL,
+  gallery_urls JSONB NOT NULL DEFAULT '[]'::JSONB,
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_destinations_region ON public.destinations(region);
+CREATE INDEX IF NOT EXISTS idx_destinations_department ON public.destinations(department);
+CREATE INDEX IF NOT EXISTS idx_destinations_active ON public.destinations(active);
+
+DROP TRIGGER IF EXISTS trg_destinations_updated_at ON public.destinations;
+CREATE TRIGGER trg_destinations_updated_at
+  BEFORE UPDATE ON public.destinations
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- ------------------------------------------------------------------------------
+-- 4. EXPERIENCIAS TURÍSTICAS (8 Categorías)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.experiences (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT UNIQUE NOT NULL,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (
+    category IN (
+      'Aventura',
+      'Ecoturismo',
+      'Turismo cultural',
+      'Turismo gastronómico',
+      'Turismo de playa',
+      'Turismo histórico',
+      'Turismo rural',
+      'Turismo de naturaleza'
+    )
+  ),
+  region TEXT NOT NULL,
+  destination_id UUID REFERENCES public.destinations(id) ON DELETE SET NULL,
+  destination_slug TEXT DEFAULT '',
+  destination_name TEXT NOT NULL DEFAULT '',
+  duration TEXT NOT NULL DEFAULT 'Medio día',
+  difficulty TEXT NOT NULL DEFAULT 'Moderada',
+  description TEXT NOT NULL,
+  highlights JSONB NOT NULL DEFAULT '[]'::JSONB,
+  image_url TEXT NOT NULL,
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_experiences_category ON public.experiences(category);
+CREATE INDEX IF NOT EXISTS idx_experiences_region ON public.experiences(region);
+
+DROP TRIGGER IF EXISTS trg_experiences_updated_at ON public.experiences;
+CREATE TRIGGER trg_experiences_updated_at
+  BEFORE UPDATE ON public.experiences
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- ------------------------------------------------------------------------------
+-- 5. GASTRONOMÍA COLOMBIANA
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.gastronomy (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  region TEXT NOT NULL,
+  origin TEXT NOT NULL,
+  description TEXT NOT NULL,
+  ingredients JSONB NOT NULL DEFAULT '[]'::JSONB,
+  image_url TEXT NOT NULL,
+  featured BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_gastronomy_region ON public.gastronomy(region);
+
+DROP TRIGGER IF EXISTS trg_gastronomy_updated_at ON public.gastronomy;
+CREATE TRIGGER trg_gastronomy_updated_at
+  BEFORE UPDATE ON public.gastronomy
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- ------------------------------------------------------------------------------
+-- 6. GALERÍAS FOTOGRÁFICAS
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.galleries (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  destination_id UUID NOT NULL REFERENCES public.destinations(id) ON DELETE CASCADE,
+  image_url TEXT NOT NULL,
+  caption TEXT NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_galleries_destination ON public.galleries(destination_id);
+
+-- ------------------------------------------------------------------------------
+-- 7. TESTIMONIOS DE VIAJEROS
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.testimonials (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  author_name TEXT NOT NULL,
+  origin_city TEXT NOT NULL DEFAULT '',
+  destination_name TEXT NOT NULL DEFAULT '',
+  rating INTEGER NOT NULL DEFAULT 5 CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT NOT NULL,
+  approved BOOLEAN NOT NULL DEFAULT TRUE,
+  is_demo BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+DROP TRIGGER IF EXISTS trg_testimonials_updated_at ON public.testimonials;
+CREATE TRIGGER trg_testimonials_updated_at
+  BEFORE UPDATE ON public.testimonials
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- ------------------------------------------------------------------------------
+-- 8. FAVORITOS DE USUARIOS REGISTRADOS
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.favorites (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  destination_id UUID NOT NULL REFERENCES public.destinations(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, destination_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_favorites_user ON public.favorites(user_id);
+
+-- ------------------------------------------------------------------------------
+-- 9. MENSAJES DE CONTACTO
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.contact_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  subject TEXT NOT NULL,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'nuevo' CHECK (status IN ('nuevo', 'leido', 'respondido')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ------------------------------------------------------------------------------
+-- TABLAS OPERATIVAS COMPLEMENTARIAS (Configuración, Vehículos, Reservas, Pagos)
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.company_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
@@ -54,7 +266,7 @@ CREATE TABLE IF NOT EXISTS public.company_settings (
   email TEXT NOT NULL,
   address TEXT NOT NULL,
   city TEXT NOT NULL DEFAULT 'Bogotá D.C., Colombia',
-  rnt_notice TEXT DEFAULT 'Información de demostración — Configure su Registro Nacional de Turismo (RNT) en el panel administrativo.',
+  rnt_notice TEXT DEFAULT '',
   social_instagram TEXT DEFAULT '',
   social_facebook TEXT DEFAULT '',
   social_tiktok TEXT DEFAULT '',
@@ -64,46 +276,6 @@ CREATE TABLE IF NOT EXISTS public.company_settings (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-DROP TRIGGER IF EXISTS trg_company_settings_updated_at ON public.company_settings;
-CREATE TRIGGER trg_company_settings_updated_at
-  BEFORE UPDATE ON public.company_settings
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- ------------------------------------------------------------------------------
--- 4. CATÁLOGO DE DESTINOS TURÍSTICOS
--- ------------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.destinations (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  slug TEXT UNIQUE NOT NULL,
-  name TEXT NOT NULL,
-  region TEXT NOT NULL,
-  location TEXT NOT NULL,
-  short_description TEXT NOT NULL,
-  description TEXT NOT NULL,
-  duration TEXT NOT NULL,
-  price_cop NUMERIC(12, 2) CHECK (price_cop IS NULL OR price_cop >= 0),
-  max_daily_capacity INTEGER NOT NULL DEFAULT 30 CHECK (max_daily_capacity > 0),
-  included_services JSONB NOT NULL DEFAULT '[]'::JSONB,
-  highlights JSONB NOT NULL DEFAULT '[]'::JSONB,
-  image_url TEXT NOT NULL,
-  gallery_urls JSONB NOT NULL DEFAULT '[]'::JSONB,
-  featured BOOLEAN NOT NULL DEFAULT FALSE,
-  active BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE INDEX IF NOT EXISTS idx_destinations_active ON public.destinations(active);
-CREATE INDEX IF NOT EXISTS idx_destinations_featured ON public.destinations(featured) WHERE active = TRUE;
-
-DROP TRIGGER IF EXISTS trg_destinations_updated_at ON public.destinations;
-CREATE TRIGGER trg_destinations_updated_at
-  BEFORE UPDATE ON public.destinations
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- ------------------------------------------------------------------------------
--- 5. CATÁLOGO DE VEHÍCULOS Y TRANSPORTE TURÍSTICO
--- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.vehicles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   slug TEXT UNIQUE NOT NULL,
@@ -123,16 +295,6 @@ CREATE TABLE IF NOT EXISTS public.vehicles (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_vehicles_available ON public.vehicles(available, active);
-
-DROP TRIGGER IF EXISTS trg_vehicles_updated_at ON public.vehicles;
-CREATE TRIGGER trg_vehicles_updated_at
-  BEFORE UPDATE ON public.vehicles
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- ------------------------------------------------------------------------------
--- 6. SISTEMA DE RESERVAS
--- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.bookings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   booking_code TEXT UNIQUE NOT NULL,
@@ -146,28 +308,15 @@ CREATE TABLE IF NOT EXISTS public.bookings (
   customer_phone TEXT NOT NULL,
   customer_email TEXT NOT NULL,
   notes TEXT DEFAULT '',
-  destination_subtotal_cop NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (destination_subtotal_cop >= 0),
-  vehicle_subtotal_cop NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (vehicle_subtotal_cop >= 0),
-  total_amount_cop NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (total_amount_cop >= 0),
+  destination_subtotal_cop NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  vehicle_subtotal_cop NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  total_amount_cop NUMERIC(12, 2) NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'confirmada', 'pagada', 'cancelada')),
   idempotency_key TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_bookings_code ON public.bookings(booking_code);
-CREATE INDEX IF NOT EXISTS idx_bookings_email ON public.bookings(LOWER(customer_email));
-CREATE INDEX IF NOT EXISTS idx_bookings_date_dest ON public.bookings(travel_date, destination_id);
-CREATE INDEX IF NOT EXISTS idx_bookings_status ON public.bookings(status);
-
-DROP TRIGGER IF EXISTS trg_bookings_updated_at ON public.bookings;
-CREATE TRIGGER trg_bookings_updated_at
-  BEFORE UPDATE ON public.bookings
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- ------------------------------------------------------------------------------
--- 7. TRANSACCIONES DE PAGO (WOMPI COLOMBIA)
--- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   booking_id UUID NOT NULL REFERENCES public.bookings(id) ON DELETE CASCADE,
@@ -176,8 +325,8 @@ CREATE TABLE IF NOT EXISTS public.payments (
   provider_environment TEXT NOT NULL DEFAULT 'sandbox' CHECK (provider_environment IN ('sandbox', 'production', 'unconfigured')),
   provider_transaction_id TEXT UNIQUE,
   payment_method TEXT DEFAULT '',
-  amount_cop NUMERIC(12, 2) NOT NULL CHECK (amount_cop >= 0),
-  amount_in_cents BIGINT NOT NULL CHECK (amount_in_cents >= 0),
+  amount_cop NUMERIC(12, 2) NOT NULL,
+  amount_in_cents BIGINT NOT NULL,
   currency TEXT NOT NULL DEFAULT 'COP',
   status TEXT NOT NULL DEFAULT 'pendiente' CHECK (status IN ('pendiente', 'aprobado', 'rechazado', 'expirado')),
   verified_by_server BOOLEAN NOT NULL DEFAULT FALSE,
@@ -187,355 +336,79 @@ CREATE TABLE IF NOT EXISTS public.payments (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_payments_booking ON public.payments(booking_id);
-CREATE INDEX IF NOT EXISTS idx_payments_reference ON public.payments(reference);
-CREATE INDEX IF NOT EXISTS idx_payments_status ON public.payments(status);
-
-DROP TRIGGER IF EXISTS trg_payments_updated_at ON public.payments;
-CREATE TRIGGER trg_payments_updated_at
-  BEFORE UPDATE ON public.payments
-  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
 -- ------------------------------------------------------------------------------
--- 8. MENSAJES DE CONTACTO
+-- POLÍTICAS ROW LEVEL SECURITY (RLS)
 -- ------------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS public.contact_messages (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  name TEXT NOT NULL,
-  email TEXT NOT NULL,
-  phone TEXT DEFAULT '',
-  subject TEXT NOT NULL,
-  message TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'nuevo' CHECK (status IN ('nuevo', 'leido', 'respondido')),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- ------------------------------------------------------------------------------
--- 9. POLÍTICAS DE SEGURIDAD A NIVEL DE FILA (ROW LEVEL SECURITY - RLS)
--- ------------------------------------------------------------------------------
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.company_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.regions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.destinations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.experiences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gastronomy ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.galleries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.testimonials ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.favorites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.company_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.vehicles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
 
--- admin_users: solo el propio admin puede leer su registro
-CREATE POLICY "Admins read own record" ON public.admin_users
-  FOR SELECT USING (auth.uid() = user_id);
+-- Lectura pública de catálogos
+CREATE POLICY "Public read regions" ON public.regions FOR SELECT USING (TRUE);
+CREATE POLICY "Public read destinations" ON public.destinations FOR SELECT USING (active = TRUE OR public.is_admin());
+CREATE POLICY "Public read experiences" ON public.experiences FOR SELECT USING (active = TRUE OR public.is_admin());
+CREATE POLICY "Public read gastronomy" ON public.gastronomy FOR SELECT USING (TRUE);
+CREATE POLICY "Public read galleries" ON public.galleries FOR SELECT USING (TRUE);
+CREATE POLICY "Public read testimonials" ON public.testimonials FOR SELECT USING (approved = TRUE OR public.is_admin());
+CREATE POLICY "Public read company_settings" ON public.company_settings FOR SELECT USING (TRUE);
+CREATE POLICY "Public read vehicles" ON public.vehicles FOR SELECT USING (active = TRUE OR public.is_admin());
 
--- company_settings: lectura pública, escritura solo administradores
-CREATE POLICY "Public read company_settings" ON public.company_settings
-  FOR SELECT USING (TRUE);
-CREATE POLICY "Admin update company_settings" ON public.company_settings
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+-- Escritura exclusiva para administradores
+CREATE POLICY "Admin manage regions" ON public.regions FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Admin manage destinations" ON public.destinations FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Admin manage experiences" ON public.experiences FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Admin manage gastronomy" ON public.gastronomy FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Admin manage galleries" ON public.galleries FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Admin manage testimonials" ON public.testimonials FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Admin manage company_settings" ON public.company_settings FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Admin manage vehicles" ON public.vehicles FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Admin manage bookings" ON public.bookings FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Admin read payments" ON public.payments FOR SELECT USING (public.is_admin());
 
--- destinations: lectura pública de activos, CRUD completo para administradores
-CREATE POLICY "Public read active destinations" ON public.destinations
-  FOR SELECT USING (active = TRUE OR public.is_admin());
-CREATE POLICY "Admin manage destinations" ON public.destinations
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+-- Usuarios y favoritos: cada usuario gestiona únicamente su propio perfil y sus favoritos
+CREATE POLICY "Users read own profile" ON public.users FOR SELECT USING (auth.uid() = id OR public.is_admin());
+CREATE POLICY "Users update own profile" ON public.users FOR UPDATE USING (auth.uid() = id) WITH CHECK (auth.uid() = id AND role = 'traveler');
+CREATE POLICY "Admins read own record" ON public.admin_users FOR SELECT USING (auth.uid() = user_id);
 
--- vehicles: lectura pública de activos, CRUD completo para administradores
-CREATE POLICY "Public read active vehicles" ON public.vehicles
-  FOR SELECT USING (active = TRUE OR public.is_admin());
-CREATE POLICY "Admin manage vehicles" ON public.vehicles
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "Users manage own favorites" ON public.favorites
+  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
--- bookings: sin lectura pública directa (las consultas públicas pasan por el backend validando código + correo)
-CREATE POLICY "Admin manage bookings" ON public.bookings
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
-
--- payments: sin lectura/escritura pública directa (solo backend con service role o admin)
-CREATE POLICY "Admin read payments" ON public.payments
-  FOR SELECT USING (public.is_admin());
-
--- contact_messages: inserción pública permitida, lectura/gestión solo administradores
-CREATE POLICY "Public insert contact_messages" ON public.contact_messages
-  FOR INSERT WITH CHECK (TRUE);
-CREATE POLICY "Admin manage contact_messages" ON public.contact_messages
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+-- Mensajes de contacto: cualquier visitante puede enviar, solo admin lee/gestiona
+CREATE POLICY "Public insert contact_messages" ON public.contact_messages FOR INSERT WITH CHECK (TRUE);
+CREATE POLICY "Admin manage contact_messages" ON public.contact_messages FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 -- ------------------------------------------------------------------------------
--- 10. SUPABASE STORAGE BUCKET PARA FOTOGRAFÍAS
+-- SUPABASE STORAGE BUCKET 'turismo-media'
 -- ------------------------------------------------------------------------------
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('turismo-media', 'turismo-media', TRUE)
 ON CONFLICT (id) DO NOTHING;
 
 CREATE POLICY "Public view turismo-media"
-  ON storage.objects FOR SELECT
-  USING (bucket_id = 'turismo-media');
-
+  ON storage.objects FOR SELECT USING (bucket_id = 'turismo-media');
 CREATE POLICY "Admin upload turismo-media"
-  ON storage.objects FOR INSERT
-  WITH CHECK (bucket_id = 'turismo-media' AND public.is_admin());
-
+  ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'turismo-media' AND public.is_admin());
 CREATE POLICY "Admin delete turismo-media"
-  ON storage.objects FOR DELETE
-  USING (bucket_id = 'turismo-media' AND public.is_admin());
+  ON storage.objects FOR DELETE USING (bucket_id = 'turismo-media' AND public.is_admin());
 
 -- ------------------------------------------------------------------------------
--- 11. DATOS INICIALES DE DEMOSTRACIÓN (CLARAMENTE IDENTIFICADOS)
+-- SEED DE REGIONES (5 Regiones de Colombia)
 -- ------------------------------------------------------------------------------
-INSERT INTO public.company_settings (
-  id, trade_name, tagline, description, is_demo_data,
-  phone, whatsapp, email, address, city,
-  social_instagram, social_facebook, social_tiktok, booking_terms, hero_image_url
-) VALUES (
-  1,
-  'Rutas de Colombia (Demo)',
-  'Turismo, transporte especial y experiencias auténticas por toda Colombia',
-  'Información de demostración editable desde el panel administrativo. Operamos recorridos turísticos personalizados y transporte especial de pasajeros hacia los destinos más emblemáticos de Colombia con vehículos modernos, conductores certificados y respaldo en cada kilómetro.',
-  TRUE,
-  '+57 300 000 0000',
-  '573000000000',
-  'reservas@rutasdecolombia-demo.com.co',
-  'Dirección de demostración — Editar en Panel Administrativo',
-  'Bogotá D.C., Colombia',
-  'https://instagram.com',
-  'https://facebook.com',
-  'https://tiktok.com',
-  'Las reservas quedan sujetas a confirmación de pago verificado por pasarela Wompi o aprobación administrativa. Cancelaciones con 72 horas de anticipación permiten reprogramación sin penalidad. Todos los vehículos cuentan con SOAT y pólizas de transporte especial vigentes.',
-  'https://images.unsplash.com/photo-1583997052103-b4a1cb974ce5?auto=format&fit=crop&w=1920&q=85'
-) ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO public.destinations (
-  slug, name, region, location, short_description, description, duration, price_cop, max_daily_capacity,
-  included_services, highlights, image_url, featured
-) VALUES
-(
-  'cartagena-de-indias',
-  'Cartagena de Indias',
-  'Caribe',
-  'Bolívar, Colombia',
-  'Ciudad amurallada, arquitectura colonial, brisa caribeña e Islas del Rosario.',
-  'Recorre el centro histórico declarado Patrimonio de la Humanidad por la UNESCO, camina por sus murallas al atardecer, visita el Castillo de San Felipe y disfruta de traslados privados hacia las playas cristalinas del Caribe colombiano.',
-  '3 días / 2 noches',
-  680000,
-  35,
-  '["Transporte turístico climatizado","Recorrido guiado por la Ciudad Amurallada","Visita panorámica al Castillo San Felipe","Seguro de asistencia al viajero","Acompañamiento logístico 24/7"]'::JSONB,
-  '["Centro Histórico y Getsemaní","Atardecer en las Murallas","Opción de pasadía a Islas del Rosario"]'::JSONB,
-  'https://images.unsplash.com/photo-1583997052103-b4a1cb974ce5?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'santa-marta',
-  'Santa Marta',
-  'Caribe',
-  'Magdalena, Colombia',
-  'La bahía más linda de América entre la Sierra Nevada y el mar Caribe.',
-  'Descubre la historia de la ciudad más antigua de Colombia, sus playas doradas como Playa Blanca y Bahía Concha, y la cercanía a los paisajes mágicos de Minca en la Sierra Nevada.',
-  '3 días / 2 noches',
-  590000,
-  30,
-  '["Transporte turístico privado o grupal","City tour histórico y Quinta de San Pedro Alejandrino","Traslado a playas seleccionadas","Seguro de viaje","Guía local certificado"]'::JSONB,
-  '["Bahía de Santa Marta","Quinta de San Pedro Alejandrino","Miradores de Minca"]'::JSONB,
-  'https://images.unsplash.com/photo-1596422846543-75c6fc197f07?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'parque-tayrona',
-  'Parque Nacional Natural Tayrona',
-  'Caribe',
-  'Magdalena, Colombia',
-  'Selva tropical que se funde con playas vírgenes y senderos ancestrales.',
-  'Vive una expedición inolvidable entre bosques húmedos, miradores naturales y bahías de aguas turquesas como Cabo San Juan del Guía, Arrecifes y La Piscina con logística completa desde Santa Marta.',
-  'Full Day (1 día)',
-  245000,
-  25,
-  '["Transporte ida y regreso desde Santa Marta","Ingreso al Parque Nacional Natural Tayrona","Guía baquiano autorizado","Póliza de asistencia médica","Hidratación en ruta"]'::JSONB,
-  '["Cabo San Juan del Guía","Sendero ecológico Arrecifes","Playa La Piscina"]'::JSONB,
-  'https://images.unsplash.com/photo-1590523277543-a94d2e4eb00b?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'medellin',
-  'Medellín',
-  'Andina',
-  'Antioquia, Colombia',
-  'La ciudad de la eterna primavera: innovación, cultura paisa y miradores.',
-  'Explora la transformación urbana y cultural de Medellín visitando la Comuna 13, Plaza Botero, Pueblito Paisa, Metro Cable y los cafetales cercanos con transporte puerta a puerta.',
-  '2 días / 1 noche',
-  420000,
-  40,
-  '["Transporte en vehículo climatizado","Recorrido cultural Comuna 13 y grafitería","Experiencia Metro Cable y Parque Arví","Guía profesional bilingüe opcional","Seguro de pasajeros"]'::JSONB,
-  '["Comuna 13 y escaleras eléctricas","Plaza Botero","Mirador de Las Palmas"]'::JSONB,
-  'https://images.unsplash.com/photo-1599413955192-1b80b6497111?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'eje-cafetero',
-  'Eje Cafetero',
-  'Andina',
-  'Quindío, Risaralda y Caldas',
-  'Valle de Cocora, palmas de cera gigantes, fincas cafeteras y pueblos de colores.',
-  'Sumérgete en el Paisaje Cultural Cafetero recorriendo Salento, Filandia, el imponente Valle de Cocora y una finca tradicional donde conocerás todo el proceso del café de origen colombiano.',
-  '3 días / 2 noches',
-  640000,
-  30,
-  '["Transporte turístico durante todo el circuito","Experiencia cafetera con degustación","Traslado al Valle de Cocora","Visita a Salento y Filandia","Seguro de asistencia"]'::JSONB,
-  '["Palmas de cera del Valle de Cocora","Finca cafetera tradicional","Arquitectura colorida de Salento"]'::JSONB,
-  'https://images.unsplash.com/photo-1568632234157-ce7aecd03d0d?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'villa-de-leyva',
-  'Villa de Leyva',
-  'Andina',
-  'Boyacá, Colombia',
-  'Calles empedradas, arquitectura colonial y una de las plazas más grandes de América.',
-  'Escápate a un destino lleno de calma, historia y paisajes semidesérticos. Visita la Plaza Mayor, los Pozos Azules, la Casa Terracota y viñedos locales con transporte cómodo desde Bogotá.',
-  'Full Day o 2 días',
-  260000,
-  35,
-  '["Transporte ida y regreso","Recorrido por el centro histórico","Parada en Pozos Azules y Casa Terracota","Conductor turístico especializado","Seguro contractual"]'::JSONB,
-  '["Plaza Mayor empedrada","Pozos Azules","Casa Terracota y museo fósil"]'::JSONB,
-  'https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?auto=format&fit=crop&w=1200&q=80',
-  FALSE
-),
-(
-  'barichara',
-  'Barichara',
-  'Andina',
-  'Santander, Colombia',
-  'El pueblito más lindo de Colombia: piedra tallada, miradores y paz absoluta.',
-  'Camina por calles empedradas de arquitectura colonial impecable, recorre el Camino Real hasta Guane y contempla el cañón del río Suárez con gastronomía santandereana auténtica.',
-  '2 días / 1 noche',
-  490000,
-  24,
-  '["Transporte turístico confortable","Recorrido patrimonial por Barichara","Caminata guiada por el Camino Real a Guane","Seguro de asistencia","Coordinador de viaje"]'::JSONB,
-  '["Mirador del Cañón del Suárez","Camino Real a Guane","Talleres de piedra y papel artesanal"]'::JSONB,
-  'https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?auto=format&fit=crop&w=1200&q=80',
-  FALSE
-),
-(
-  'santander-aventura',
-  'Santander (San Gil y Chicamocha)',
-  'Andina',
-  'Santander, Colombia',
-  'Capital de la aventura colombiana y el majestuoso Cañón del Chicamocha.',
-  'Combina adrenalina y paisajes monumentales: teleférico sobre el Cañón del Chicamocha, rafting en el río Fonce, parapente y visitas a cascadas naturales con operadores certificados.',
-  '3 días / 2 noches',
-  610000,
-  28,
-  '["Transporte interdepartamental y traslados locales","Visita al Parque Nacional del Chicamocha","Actividad de aventura guiada (rafting o senderismo)","Póliza de accidentes y asistencia","Logística integral"]'::JSONB,
-  '["Cañón del Chicamocha","Rafting en San Gil","Cascadas de Juan Curí"]'::JSONB,
-  'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80',
-  FALSE
-),
-(
-  'guatape',
-  'Guatapé y Piedra del Peñol',
-  'Andina',
-  'Antioquia, Colombia',
-  'Zócalos coloridos, embalse esmeralda y 708 escalones hacia la mejor vista.',
-  'Disfruta un recorrido clásico desde Medellín hacia el municipio de los zócalos, sube a la imponente Piedra del Peñol y navega por la represa disfrutando del clima templado antioqueño.',
-  'Full Day (1 día)',
-  195000,
-  40,
-  '["Transporte turístico ida y regreso","Recorrido por la calle de los zócalos","Parada en la Piedra del Peñol","Paseo panorámico por el embalse","Seguro de viaje"]'::JSONB,
-  '["Piedra del Peñol","Calle del Recuerdo y zócalos","Navegación por el embalse"]'::JSONB,
-  'https://images.unsplash.com/photo-1597047084897-51e81819a499?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'san-andres',
-  'San Andrés Islas',
-  'Insular',
-  'Archipiélago de San Andrés, Colombia',
-  'El mar de los siete colores, arrecifes coralinos y cultura raizal.',
-  'Relájate en el Caribe insular con traslados aeropuerto-hotel, vuelta a la isla, excursión a Johnny Cay y Acuario, y acompañamiento para disfrutar las mejores playas de arena blanca.',
-  '4 días / 3 noches',
-  890000,
-  20,
-  '["Traslados aeropuerto - hotel - aeropuerto","Vuelta a la isla en transporte turístico","Excursión al Acuario y Haynes Cay","Asistencia médica al viajero","Soporte local permanente"]'::JSONB,
-  '["Mar de los 7 colores","Johnny Cay y El Acuario","West View y La Piscinita"]'::JSONB,
-  'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-)
-ON CONFLICT (slug) DO NOTHING;
-
-INSERT INTO public.vehicles (
-  slug, name, vehicle_type, capacity, description, features, included_services, rate_cop, rate_unit, image_url, available
-) VALUES
-(
-  'suv-4x4-ejecutiva',
-  'Camioneta SUV 4x4 Ejecutiva',
-  'Camioneta 4x4',
-  4,
-  'Ideal para parejas, familias pequeñas y rutas de montaña o destapadas como Valle de Cocora, Minca y Santander.',
-  '["Tracción 4x4","Aire acondicionado dual","Sillas en cuero","Cargadores USB","GPS y rastreo satelital"]'::JSONB,
-  '["Conductor profesional certificado","SOAT y póliza contractual/extracontractual","Asistencia en carretera 24/7"]'::JSONB,
-  420000,
-  'por recorrido',
-  'https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'van-ejecutiva-10',
-  'Van Ejecutiva Turística (10 pax)',
-  'Van Ejecutiva',
-  10,
-  'Perfecta para grupos familiares o corporativos que buscan comodidad, amplio espacio de equipaje y traslados ágiles.',
-  '["Aire acondicionado panorámico","Sillas reclinables con cinturón 3 puntos","Amplia bodega de equipaje","Wi-Fi a bordo","Sistema de audio"]'::JSONB,
-  '["Conductor profesional de turismo","Peajes principales en ruta","Pólizas de transporte especial vigentes"]'::JSONB,
-  580000,
-  'por recorrido',
-  'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'van-turistica-15',
-  'Van Sprinter Turística (15 pax)',
-  'Van Turística',
-  15,
-  'Vehículo versátil de techo alto diseñado para recorridos intermunicipales y circuitos por el Eje Cafetero, Boyacá o Caribe.',
-  '["Techo alto panorámico","Aire acondicionado central","Puertos USB por fila","Micrófono para guía","Monitoreo satelital"]'::JSONB,
-  '["Conductor especializado en rutas turísticas","Póliza de pasajeros","Botiquín y kit de seguridad"]'::JSONB,
-  740000,
-  'por recorrido',
-  'https://images.unsplash.com/photo-1570125909232-eb263c188f7e?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'microbus-especial-19',
-  'Microbús Especial (19 pax)',
-  'Microbús',
-  19,
-  'Excelente equilibrio entre maniobrabilidad y capacidad para grupos medianos, excursiones y eventos empresariales.',
-  '["Sillas ergonómicas reclinables","Aire acondicionado de alto rendimiento","Pantallas multimedia","Bodega trasera","Cinturones en todos los puestos"]'::JSONB,
-  '["Conductor certificado","Seguro contractual y extracontractual","Coordinación de horarios"]'::JSONB,
-  920000,
-  'por recorrido',
-  'https://images.unsplash.com/photo-1557223562-6c77ef16210f?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'buseta-turistica-28',
-  'Buseta Turística Panorámica (28 pax)',
-  'Buseta Turística',
-  28,
-  'Diseñada para recorridos de larga distancia con ventanales panorámicos, gran confort y amplia capacidad de maletas.',
-  '["Ventanales panorámicos con filtro UV","Aire acondicionado","Sistema de sonido y micrófono","Bodegas laterales","Suspensión confortable"]'::JSONB,
-  '["Conductor profesional de carretera","Pólizas legales de turismo","Soporte logístico permanente"]'::JSONB,
-  1250000,
-  'por recorrido',
-  'https://images.unsplash.com/photo-1564694202883-46e7448c1b26?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-),
-(
-  'bus-gran-turismo-40',
-  'Bus Gran Turismo (40 pax)',
-  'Bus Turístico',
-  40,
-  'Máximo confort para excursiones grandes, grupos institucionales y circuitos nacionales con baño a bordo y entretenimiento.',
-  '["Baño a bordo","Sillas semicama reclinables","Aire acondicionado climatizado","Pantallas HD y Wi-Fi","Amplias bodegas inferiores"]'::JSONB,
-  '["Dos conductores para rutas largas","Pólizas de cobertura total","Asistencia vial nacional"]'::JSONB,
-  1780000,
-  'por recorrido',
-  'https://images.unsplash.com/photo-1494515843206-f3117d3f51b7?auto=format&fit=crop&w=1200&q=80',
-  TRUE
-)
+INSERT INTO public.regions (slug, name, subtitle, description, climate, image_url) VALUES
+('caribe', 'Caribe', 'Playas turquesa, historia colonial y cultura vallenata', 'Desde la Ciudad Amurallada de Cartagena hasta las dunas de La Guajira y el mar de los siete colores en San Andrés.', 'Cálido tropical (26°C - 33°C)', 'https://images.unsplash.com/photo-1583997052103-b4a1cb974ce5?auto=format&fit=crop&w=1200&q=80'),
+('andina', 'Andina', 'Cordilleras, café de origen, pueblos patrimonio y ciudades vibrantes', 'El corazón montañoso de Colombia: Bogotá, Medellín, Eje Cafetero, Villa de Leyva, Barichara y el Cañón del Chicamocha.', 'Templado a frío de montaña (12°C - 24°C)', 'https://images.unsplash.com/photo-1568632234157-ce7aecd03d0d?auto=format&fit=crop&w=1200&q=80'),
+('pacifica', 'Pacífica', 'Selva húmeda, ballenas jorobadas y playas vírgenes', 'Uno de los territorios más biodiversos del planeta: Nuquí, Bahía Solano y Buenaventura, con gastronomía del mar inigualable.', 'Húmedo tropical (24°C - 30°C)', 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80'),
+('amazonia', 'Amazonía', 'El pulmón verde del mundo y culturas indígenas milenarias', 'Navega el río Amazonas desde Leticia hasta el Parque Nacional Natural Amacayacu entre delfines rosados y selva infinita.', 'Selvático cálido y húmedo (25°C - 32°C)', 'https://images.unsplash.com/photo-1516026672322-bc52d61a55d5?auto=format&fit=crop&w=1200&q=80'),
+('orinoquia', 'Orinoquía', 'Llanuras infinitas, joropo y el río de los cinco colores', 'Atardeceres dorados en los Llanos Orientales, Villavicencio y la maravilla natural de Caño Cristales en la Serranía de la Macarena.', 'Cálido de sabana (24°C - 34°C)', 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80')
 ON CONFLICT (slug) DO NOTHING;

@@ -28,17 +28,33 @@ export interface PaymentGatewayStatus {
   supported_methods: string[];
 }
 
+export interface RegionInfo {
+  id: string;
+  slug: string;
+  name: 'Caribe' | 'Andina' | 'Pacífica' | 'Amazonía' | 'Orinoquía';
+  subtitle: string;
+  description: string;
+  climate: string;
+  image_url: string;
+}
+
 export interface Destination {
   id: string;
   slug: string;
   name: string;
   region: string;
+  department: string;
   location: string;
   short_description: string;
   description: string;
   duration: string;
   price_cop: number | null;
   max_daily_capacity: number;
+  attractions: string[];
+  activities: string[];
+  representative_gastronomy: string[];
+  location_info: string;
+  recommendations: string[];
   included_services: string[];
   highlights: string[];
   image_url: string;
@@ -47,6 +63,56 @@ export interface Destination {
   active: boolean;
   created_at?: string;
   updated_at?: string;
+}
+
+export type ExperienceCategory =
+  | 'Aventura'
+  | 'Ecoturismo'
+  | 'Turismo cultural'
+  | 'Turismo gastronómico'
+  | 'Turismo de playa'
+  | 'Turismo histórico'
+  | 'Turismo rural'
+  | 'Turismo de naturaleza';
+
+export interface Experience {
+  id: string;
+  slug: string;
+  title: string;
+  category: ExperienceCategory;
+  region: string;
+  destination_slug: string;
+  destination_name: string;
+  duration: string;
+  difficulty: string;
+  description: string;
+  highlights: string[];
+  image_url: string;
+  featured: boolean;
+  active: boolean;
+}
+
+export interface GastronomyDish {
+  id: string;
+  slug: string;
+  name: string;
+  region: string;
+  origin: string;
+  description: string;
+  ingredients: string[];
+  image_url: string;
+  featured: boolean;
+}
+
+export interface Testimonial {
+  id: string;
+  author_name: string;
+  origin_city: string;
+  destination_name: string;
+  rating: number;
+  comment: string;
+  approved: boolean;
+  is_demo?: boolean;
 }
 
 export interface Vehicle {
