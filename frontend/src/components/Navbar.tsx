@@ -1,115 +1,153 @@
 import React, { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Compass, Menu, X, Heart, ShieldCheck, Bus } from 'lucide-react';
-import { useCompany } from '../context/CompanyContext';
+import { ArrowRight, Globe, Heart, Menu, ShieldCheck, X } from 'lucide-react';
 import { useFavorites } from '../context/FavoritesContext';
-
-const navLinks = [
-  { to: '/', label: 'Inicio' },
-  { to: '/destinos', label: 'Destinos' },
-  { to: '/experiencias', label: 'Experiencias' },
-  { to: '/gastronomia', label: 'Gastronomía' },
-  { to: '/cultura', label: 'Cultura' },
-  { to: '/contacto', label: 'Contacto' },
-];
+import { useLang } from '../context/LanguageContext';
 
 export const Navbar: React.FC = () => {
   const [open, setOpen] = useState(false);
-  const { company } = useCompany();
+  const [langMenu, setLangMenu] = useState(false);
   const { count: favCount } = useFavorites();
+  const { lang, setLang } = useLang();
+
+  const navLinks = [
+    { to: '/', label: lang === 'es' ? 'Inicio' : 'Home' },
+    { to: '/destinos', label: lang === 'es' ? 'Destinos' : 'Destinations' },
+    { to: '/experiencias', label: lang === 'es' ? 'Experiencias' : 'Experiences' },
+    { to: '/gastronomia', label: lang === 'es' ? 'Gastronomía' : 'Gastronomy' },
+    { to: '/cultura', label: lang === 'es' ? 'Cultura' : 'Culture' },
+    { to: '/vehiculos', label: lang === 'es' ? 'Flota' : 'Fleet' },
+    { to: '/contacto', label: lang === 'es' ? 'Contacto' : 'Contact' },
+  ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-        <Link to="/" className="flex items-center gap-3 group" onClick={() => setOpen(false)}>
-          {company.logo_url ? (
-            <img
-              src={company.logo_url}
-              alt={company.trade_name}
-              className="h-10 w-10 rounded-xl object-cover shadow-sm"
-            />
-          ) : (
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-selva-700 text-sol-500 shadow-sm transition group-hover:scale-105">
-              <Compass className="h-6 w-6" />
-            </div>
-          )}
-          <div className="leading-tight">
-            <span className="block font-display text-lg font-bold tracking-tight text-azul-800">
-              Colombia Turismo
-            </span>
-            <span className="block text-[10px] font-bold uppercase tracking-widest text-selva-700">
-              Un destino por descubrir
-            </span>
-          </div>
+    <header className="sticky top-0 z-40 border-b border-white/5 bg-[#03050f]/90 backdrop-blur-md">
+      <div className="mx-auto flex h-[76px] max-w-[1216px] items-center gap-4 px-4 sm:px-6">
+        <Link to="/" className="mr-auto flex flex-col leading-none" onClick={() => setOpen(false)}>
+          <b className="font-display text-[1.45rem] font-bold tracking-wide text-[#f3f4fb] sm:text-[1.65rem]">
+            COLOMBIA
+          </b>
+          <small className="mt-1 hidden text-[0.55rem] font-medium uppercase tracking-[0.17em] text-[#a3a7c2] sm:block">
+            {lang === 'es' ? 'Experiencias que te mueven' : 'Experiences that move you'}
+          </small>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Navegación principal">
+        <nav className="mr-auto hidden items-center gap-7 lg:flex" aria-label="Navegación principal">
           {navLinks.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                  isActive
-                    ? 'bg-selva-50 text-selva-700'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-azul-800'
+                `relative py-1.5 text-[0.92rem] font-medium transition ${
+                  isActive ? 'text-[#8fa2ff]' : 'text-[#d9dbee] hover:text-white'
                 }`
               }
             >
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  {item.label}
+                  {isActive && (
+                    <span className="absolute -bottom-1.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#8fa2ff]" />
+                  )}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="flex items-center gap-2.5">
+          {/* Favoritos */}
           <Link
             to="/favoritos"
-            title="Mis destinos favoritos"
-            className="relative inline-flex items-center justify-center rounded-xl border border-slate-200 p-2.5 text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+            title={lang === 'es' ? 'Favoritos' : 'Favorites'}
+            className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#22263f] text-[#d9dbee] transition hover:border-[#a78bfa] hover:text-[#ff6fae]"
           >
             <Heart className="h-4 w-4" />
             {favCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white">
+              <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#c04cf0] text-[10px] font-bold text-white">
                 {favCount}
               </span>
             )}
           </Link>
 
-          <Link
-            to="/vehiculos"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-azul-100 bg-azul-50 px-3.5 py-2.5 text-xs font-bold text-azul-800 transition hover:bg-azul-100"
-          >
-            <Bus className="h-4 w-4" />
-            Transporte
-          </Link>
+          {/* Selector ES / EN */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setLangMenu((v) => !v)}
+              aria-haspopup="true"
+              aria-expanded={langMenu}
+              className="inline-flex items-center gap-2 rounded-full border border-[#22263f] px-3.5 py-2 text-xs font-semibold text-[#f3f4fb] transition hover:border-[#a78bfa]"
+            >
+              <Globe className="h-4 w-4 text-[#a78bfa]" />
+              <span>{lang.toUpperCase()}</span>
+            </button>
+            {langMenu && (
+              <ul className="absolute right-0 top-[calc(100%+6px)] min-w-[130px] rounded-xl border border-[#22263f] bg-[#0e1224] p-1.5 shadow-xl">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLang('es');
+                      setLangMenu(false);
+                    }}
+                    className={`block w-full rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-[#1a1f3a] ${
+                      lang === 'es' ? 'text-[#8fa2ff]' : 'text-[#f3f4fb]'
+                    }`}
+                  >
+                    Español
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLang('en');
+                      setLangMenu(false);
+                    }}
+                    className={`block w-full rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-[#1a1f3a] ${
+                      lang === 'en' ? 'text-[#8fa2ff]' : 'text-[#f3f4fb]'
+                    }`}
+                  >
+                    English
+                  </button>
+                </li>
+              </ul>
+            )}
+          </div>
 
-          <Link to="/destinos" className="btn-primary bg-selva-700 py-2.5 text-xs hover:bg-selva-800">
-            Explorar destinos
+          {/* Botón Reservar ahora con borde violeta */}
+          <Link
+            to="/reservar"
+            className="hidden items-center gap-2 rounded-full border border-[#6d3fb8] px-4 py-2 text-xs font-semibold text-[#f3f4fb] transition hover:border-[#a78bfa] hover:bg-[#6d3fb8]/20 sm:inline-flex"
+          >
+            <span>{lang === 'es' ? 'Reservar ahora' : 'Book now'}</span>
+            <ArrowRight className="h-4 w-4 text-[#a78bfa]" />
           </Link>
 
           <Link
             to="/admin"
             title="Panel Administrativo"
-            className="rounded-xl p-2.5 text-slate-400 transition hover:bg-slate-100 hover:text-azul-800"
+            className="hidden h-10 w-10 items-center justify-center rounded-full border border-[#22263f] text-[#a3a7c2] transition hover:border-[#a78bfa] hover:text-white lg:inline-flex"
           >
-            <ShieldCheck className="h-5 w-5" />
+            <ShieldCheck className="h-4 w-4" />
           </Link>
-        </div>
 
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="inline-flex items-center justify-center rounded-xl p-2 text-slate-700 hover:bg-slate-100 lg:hidden"
-          aria-label="Abrir menú de navegación"
-        >
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="grid h-10 w-10 place-items-center rounded-xl border border-[#22263f] text-[#f3f4fb] lg:hidden"
+            aria-label="Menú"
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {open && (
-        <div className="border-t border-slate-200 bg-white px-4 pb-5 pt-3 lg:hidden">
-          <div className="flex flex-col space-y-1">
+        <div className="border-b border-[#22263f] bg-[#060919] px-5 pb-5 pt-2 lg:hidden">
+          <div className="flex flex-col">
             {navLinks.map((item) => (
               <NavLink
                 key={item.to}
@@ -117,40 +155,20 @@ export const Navbar: React.FC = () => {
                 end={item.to === '/'}
                 onClick={() => setOpen(false)}
                 className={({ isActive }) =>
-                  `rounded-xl px-4 py-3 text-sm font-semibold ${
-                    isActive ? 'bg-selva-50 text-selva-700' : 'text-slate-700 hover:bg-slate-50'
-                  }`
+                  `py-3 text-sm font-medium ${isActive ? 'text-[#8fa2ff]' : 'text-[#d9dbee]'}`
                 }
               >
                 {item.label}
               </NavLink>
             ))}
-            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
-              <Link
-                to="/favoritos"
-                onClick={() => setOpen(false)}
-                className="btn-outline py-2.5 text-xs"
-              >
-                <Heart className="h-4 w-4 text-rose-600" />
-                Favoritos ({favCount})
+            <div className="mt-3 flex gap-2 border-t border-[#22263f] pt-3">
+              <Link to="/reservar" onClick={() => setOpen(false)} className="btn-primary flex-1 py-2.5 text-xs">
+                {lang === 'es' ? 'Reservar ahora' : 'Book now'}
               </Link>
-              <Link
-                to="/vehiculos"
-                onClick={() => setOpen(false)}
-                className="btn-outline py-2.5 text-xs"
-              >
-                <Bus className="h-4 w-4 text-azul-800" />
-                Transporte
+              <Link to="/admin" onClick={() => setOpen(false)} className="btn-outline px-4 py-2.5 text-xs">
+                Admin
               </Link>
             </div>
-            <Link
-              to="/admin"
-              onClick={() => setOpen(false)}
-              className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              Panel Administrativo
-            </Link>
           </div>
         </div>
       )}

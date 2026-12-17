@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { CompanyProvider } from './context/CompanyContext';
 import { AuthProvider } from './context/AuthContext';
 import { FavoritesProvider } from './context/FavoritesContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
@@ -34,7 +35,7 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isAdmin = pathname.startsWith('/admin');
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="dark-harmonize flex min-h-screen flex-col bg-[#03050f] text-[#f3f4fb]">
       <Navbar />
       <main className="flex-1">{children}</main>
       <Footer />
@@ -48,32 +49,34 @@ export function App() {
 
   return (
     <BrowserRouter basename={baseUrl}>
-      <CompanyProvider>
-        <AuthProvider>
-          <FavoritesProvider>
-            <ScrollToTop />
-            <Layout>
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/destinos" element={<DestinationsPage />} />
-                <Route path="/destinos/:slug" element={<DestinationDetailPage />} />
-                <Route path="/experiencias" element={<ExperiencesPage />} />
-                <Route path="/gastronomia" element={<GastronomyPage />} />
-                <Route path="/cultura" element={<CulturePage />} />
-                <Route path="/favoritos" element={<FavoritesPage />} />
-                <Route path="/vehiculos" element={<VehiclesPage />} />
-                <Route path="/reservar" element={<BookingPage />} />
-                <Route path="/consultar-reserva" element={<BookingStatusPage />} />
-                <Route path="/pago/resultado" element={<PaymentResultPage />} />
-                <Route path="/contacto" element={<ContactPage />} />
-                <Route path="/admin/login" element={<AdminLoginPage />} />
-                <Route path="/admin" element={<AdminDashboardPage />} />
-                <Route path="*" element={<HomePage />} />
-              </Routes>
-            </Layout>
-          </FavoritesProvider>
-        </AuthProvider>
-      </CompanyProvider>
+      <LanguageProvider>
+        <CompanyProvider>
+          <AuthProvider>
+            <FavoritesProvider>
+              <ScrollToTop />
+              <Layout>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/destinos" element={<DestinationsPage />} />
+                  <Route path="/destinos/:slug" element={<DestinationDetailPage />} />
+                  <Route path="/experiencias" element={<ExperiencesPage />} />
+                  <Route path="/gastronomia" element={<GastronomyPage />} />
+                  <Route path="/cultura" element={<CulturePage />} />
+                  <Route path="/favoritos" element={<FavoritesPage />} />
+                  <Route path="/vehiculos" element={<VehiclesPage />} />
+                  <Route path="/reservar" element={<BookingPage />} />
+                  <Route path="/consultar-reserva" element={<BookingStatusPage />} />
+                  <Route path="/pago/resultado" element={<PaymentResultPage />} />
+                  <Route path="/contacto" element={<ContactPage />} />
+                  <Route path="/admin/login" element={<AdminLoginPage />} />
+                  <Route path="/admin" element={<AdminDashboardPage />} />
+                  <Route path="*" element={<HomePage />} />
+                </Routes>
+              </Layout>
+            </FavoritesProvider>
+          </AuthProvider>
+        </CompanyProvider>
+      </LanguageProvider>
     </BrowserRouter>
   );
 }
